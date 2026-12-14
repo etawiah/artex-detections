@@ -1,0 +1,20 @@
+title: ARTEX-Associated HTTP Baseline Path
+id: 2df51d32-6d72-4011-8519-ec82be2da375
+status: experimental
+description: Detects a distinctive missing-path baseline request associated with ARTEX scanning.
+license: MIT
+author: Eugene Tawiah
+date: 2026-12-13
+references:
+    - https://www.ic3.gov/PSA/2026/PSA261205
+    - https://cloud.google.com/blog/topics/threat-intelligence/artex-and-friends-enter-agentic-offensive-frameworks
+logsource:
+    category: webserver
+    definition: Map cs-uri-stem to the request path with any query string removed.
+detection:
+    selection:
+        cs-uri-stem|re: '^/zzz-nonexistent-xyz123$'
+    condition: selection
+falsepositives:
+    - Authorized testing or research that reuses the path
+level: low

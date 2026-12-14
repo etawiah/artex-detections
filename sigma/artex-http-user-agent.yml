@@ -1,0 +1,21 @@
+title: ARTEX-Branded HTTP User Agent
+id: 4c40ad89-9d06-4e87-87f9-57efbf5791fa
+status: experimental
+description: Detects an ARTEX-branded client marker in an HTTP request.
+license: MIT
+author: Eugene Tawiah
+date: 2026-12-13
+references:
+    - https://www.ic3.gov/PSA/2026/PSA261205
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+logsource:
+    category: webserver
+    definition: Map c-useragent to the full request User-Agent header.
+detection:
+    selection:
+        c-useragent|re|i: '(?:^|[^a-z0-9])artex(?:-enrich|-agent|-auth-pentest|-pentest|-verify|-judge(?:-[a-z0-9_-]+)?|-assessment)?(?:/|[ ;)]|$)'
+    condition: selection
+falsepositives:
+    - Authorized penetration testing
+    - Manually set or spoofed HTTP user agents
+level: medium
