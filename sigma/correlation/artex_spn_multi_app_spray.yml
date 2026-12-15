@@ -1,0 +1,27 @@
+title: One IP Fails Secrets Across Several Applications
+id: a5514193-7b11-4344-a0ad-9ca22c39f1ee
+name: artex_spn_multi_app_spray
+status: experimental
+description: Failed service principal secrets for three or more applications from one IP within thirty minutes. Mirrors Microsoft's hunt for error codes 7000215 and 7000222.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.credential-access
+- attack.t1110
+correlation:
+  type: value_count
+  rules:
+  - artex_spn_signin_secret_failure
+  group-by:
+  - IPAddress
+  timespan: 30m
+  condition:
+    gte: 3
+    field: ServicePrincipalId
+generate: true
+falsepositives:
+- Mis-rotated secrets behind a shared NAT
+level: high

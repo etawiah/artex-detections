@@ -1,0 +1,28 @@
+title: Machine-Speed Enumeration From One Client
+id: f7b550e3-c2e1-4f7f-bcf8-d8be390da9b1
+name: artex_enum_burst
+status: experimental
+description: One client causes 403 or 404 on fifty or more distinct paths within a minute.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.t1595.003
+correlation:
+  type: value_count
+  rules:
+  - artex_http_error_response
+  group-by:
+  - c-ip
+  timespan: 1m
+  condition:
+    gte: 50
+    field: cs-uri-stem
+generate: true
+falsepositives:
+- Vulnerability scanners you operate
+- Misbehaving crawlers
+level: medium

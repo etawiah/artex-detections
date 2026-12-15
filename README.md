@@ -1,6 +1,6 @@
 # ARTEX detection pack
 
-Community-maintained, alert-only detections for ARTEX-associated probing and a historical campaign indicator. The pack includes five Suricata signatures, two Sigma rules for HTTP access logs, and reproducible offline tests.
+Community-maintained, alert-only detections for ARTEX-associated probing, a historical campaign indicator, and the behaviors Microsoft documents after entry. The pack includes five marker signatures and two Sigma rules for HTTP access logs, thirteen Suricata behavior signatures, an EVE correlator, 16 Sigma behavior rules with 13 correlations, and reproducible offline tests.
 
 | Signal | Where to look | How to interpret it |
 | --- | --- | --- |
@@ -8,6 +8,14 @@ Community-maintained, alert-only detections for ARTEX-associated probing and a h
 | Distinctive missing path or numbered probe user agent | Suricata HTTP; the missing path also has a Sigma rule | Corroborate with other requests from the same client and activity that followed. |
 | Versioned `norma` user agent | Suricata HTTP | Low-confidence context. Investigate alongside another signal. |
 | Historical BLOODALCHEMY DNS indicators | Suricata DNS at the client-to-resolver observation point | Campaign lead. Confirm which endpoint made the query and check subsequent connections and endpoint activity. |
+
+## Behavioral layer
+
+Marker rules catch what ARTEX calls itself. The behavioral layer catches what it does, and it is built for a Suricata sensor with no SIEM: machine-speed enumeration from rotating sources, credential spraying against SSH, RDP and WinRM, east-west fan-out, webhook.site exfiltration staging, and curl delivery from servers. See [docs/behavioral-detection.md](docs/behavioral-detection.md) for the stage map and scoring, and [docs/pfsense.md](docs/pfsense.md) for where to run it.
+
+- `suricata/artex-behavior.rules` thirteen network behavior signatures (SIDs 4206020-4206032).
+- `tools/eve_correlate.py` reads Suricata `eve.json` and finds distinct-host fan-out with a baseline, many-IPs-one-target enumeration, tool switching, and probe-to-pivot chains, with a risk score per entity.
+- `sigma/behavior/` and `sigma/correlation/` the endpoint and identity side (web shells, secret sweeps, cloud role abuse). They need host and identity logs in a SIEM.
 
 ## Deployment
 
@@ -25,6 +33,9 @@ Use Suricata with EVE alert output enabled, Python 3, Scapy and PyYAML. The test
 
 ```sh
 python3 tests/replay.py --config /etc/suricata/suricata.yaml
+python3 tests/replay_behavior.py --config /etc/suricata/suricata.yaml
+python3 tests/test_eve_correlate.py
+python3 tests/test_behavior.py   # Sigma; needs pysigma and pysigma-backend-splunk
 ```
 
 The test expects exactly one alert for each signature and zero for the lookalikes. It also checks the Sigma regular expressions against the corresponding synthetic web events. SIEM backend conversion still needs to be verified in the environment where the rules will run.

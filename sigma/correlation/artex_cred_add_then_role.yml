@@ -1,0 +1,25 @@
+title: Credential Added and Role Assigned by the Same Identity
+id: aba4c8f5-e290-4239-86dc-0e046f218f21
+name: artex_cred_add_then_role
+status: experimental
+description: An identity adds an application credential and assigns a role within one hour. Mirrors Microsoft's audit-log hunt.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.persistence
+- attack.privilege-escalation
+correlation:
+  type: temporal
+  rules:
+  - artex_spn_credential_added
+  - artex_role_assignment_by_app
+  group-by:
+  - InitiatedBy
+  timespan: 1h
+generate: true
+falsepositives:
+- Automated onboarding of a new application
+level: high

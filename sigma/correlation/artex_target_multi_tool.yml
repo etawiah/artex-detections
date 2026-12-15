@@ -1,0 +1,27 @@
+title: Several Offensive Tool Agents Against One Site
+id: ed15c82c-5bc5-4776-acbc-8224f4e4628d
+name: artex_target_multi_tool
+status: experimental
+description: Three or more distinct offensive-tool user agents against one site within thirty minutes, even from different IPs. Parallel attack chains and tool switching show up here.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.reconnaissance
+- attack.t1595
+correlation:
+  type: value_count
+  rules:
+  - artex_scanner_tool_ua
+  group-by:
+  - cs-host
+  timespan: 30m
+  condition:
+    gte: 3
+    field: c-useragent
+generate: true
+falsepositives:
+- Authorized assessments
+level: high

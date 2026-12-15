@@ -1,0 +1,23 @@
+title: Command Line References webhook.site
+id: 6608f570-ec95-4eca-89a4-6e1fced4314c
+name: artex_webhook_site_process
+status: experimental
+description: A process command line contains webhook.site. ARTEX delivers scripts and returns command output with curl against rotating webhook.site URLs.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.exfiltration
+- attack.t1567
+- attack.command-and-control
+logsource:
+  category: process_creation
+detection:
+  selection:
+    CommandLine|contains: webhook.site
+  condition: selection
+falsepositives:
+- Developers testing webhooks from a workstation
+level: medium

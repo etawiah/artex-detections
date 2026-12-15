@@ -1,0 +1,25 @@
+title: HTTP 403 or 404 Response
+id: 96dfe8e9-c64b-45d2-b071-11171b3ed5de
+name: artex_http_error_response
+status: experimental
+description: Client or authorization error responses, used to measure enumeration, forced browsing and request bursts.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.t1595.003
+logsource:
+  category: webserver
+detection:
+  selection:
+    sc-status:
+    - 403
+    - 404
+  condition: selection
+falsepositives:
+- Broken links
+- Crawlers
+level: informational

@@ -1,0 +1,43 @@
+title: Web Server or Application Process Spawns Command Shell (Windows)
+id: a2018d3a-ee28-4341-8c43-2b831bc2744a
+name: artex_web_shell_windows
+status: experimental
+description: IIS, Apache, PHP-CGI or a Java application server starts cmd or PowerShell. Matches the w3wp.exe pattern in Microsoft's ARTEX research.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.execution
+- attack.t1059.003
+- attack.t1059.001
+- attack.t1505.003
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  sel_parent:
+    ParentImage|endswith:
+    - \w3wp.exe
+    - \httpd.exe
+    - \php-cgi.exe
+    - \nginx.exe
+  sel_java:
+    ParentImage|endswith: \java.exe
+    ParentCommandLine|contains:
+    - catalina
+    - tomcat
+    - jboss
+    - wildfly
+    - jetty
+  sel_child:
+    Image|endswith:
+    - \cmd.exe
+    - \powershell.exe
+    - \pwsh.exe
+  condition: (sel_parent or sel_java) and sel_child
+falsepositives:
+- Applications that intentionally run scripts
+- Deployment tooling run under the application pool
+level: medium

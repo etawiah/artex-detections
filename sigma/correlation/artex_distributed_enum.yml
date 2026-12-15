@@ -1,0 +1,28 @@
+title: Many Source IPs Enumerating the Same Target
+id: cd8bf5da-cf69-4e78-b31c-1ad0fc5fc20c
+name: artex_distributed_enum
+status: experimental
+description: Fifteen or more distinct client IPs receive 403 or 404 from one site within five minutes. ARTEX rotates source IPs, VPNs, proxies and Tor, so this groups by target.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.t1595
+correlation:
+  type: value_count
+  rules:
+  - artex_http_error_response
+  group-by:
+  - cs-host
+  timespan: 5m
+  condition:
+    gte: 15
+    field: c-ip
+generate: true
+falsepositives:
+- Viral traffic to a broken link
+- Bot swarms
+level: medium

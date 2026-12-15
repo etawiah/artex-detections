@@ -1,0 +1,27 @@
+title: One Account Logs On to Many Hosts
+id: 20170945-aadc-49e2-a96a-1a57147f1d52
+name: artex_logon_fanout
+status: experimental
+description: One non-machine account makes remote logons to four or more distinct hosts within thirty minutes. Allowlist jump hosts, patch and backup accounts, and apply a 30-day baseline where supported so only first-time host pairs count.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.lateral-movement
+- attack.t1021
+correlation:
+  type: value_count
+  rules:
+  - artex_remote_logon
+  group-by:
+  - TargetUserName
+  timespan: 30m
+  condition:
+    gte: 4
+    field: Computer
+generate: true
+falsepositives:
+- Admin, backup, monitoring and patch accounts
+level: medium

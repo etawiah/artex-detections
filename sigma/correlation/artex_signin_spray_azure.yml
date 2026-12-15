@@ -1,0 +1,27 @@
+title: Password Spray Pattern in Entra Sign-Ins
+id: f3726fa9-336a-4e01-bc0f-74c80a64f14f
+name: artex_signin_spray_azure
+status: experimental
+description: One IP fails sign-in for twenty or more distinct users within five minutes.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.credential-access
+- attack.t1110.003
+correlation:
+  type: value_count
+  rules:
+  - artex_failed_signin_azure
+  group-by:
+  - IPAddress
+  timespan: 5m
+  condition:
+    gte: 20
+    field: UserPrincipalName
+generate: true
+falsepositives:
+- Corporate NAT with a bad password sync
+level: high

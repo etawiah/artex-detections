@@ -1,0 +1,27 @@
+title: Error Response Flood Against One Site
+id: c4875958-8e5f-4c42-873e-867f13e83053
+name: artex_request_flood
+status: experimental
+description: Three hundred or more 403 or 404 responses from one site in a minute, regardless of source. A rate that people and ordinary crawlers rarely produce.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.t1595
+correlation:
+  type: event_count
+  rules:
+  - artex_http_error_response
+  group-by:
+  - cs-host
+  timespan: 1m
+  condition:
+    gte: 300
+generate: true
+falsepositives:
+- Load tests
+- Outages that return 404
+level: medium

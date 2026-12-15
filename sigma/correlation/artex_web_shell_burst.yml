@@ -1,0 +1,28 @@
+title: Burst of Distinct Shell Commands From Web Processes
+id: 11fe5c73-5caa-4eee-ba22-5db4f54d1b97
+name: artex_web_shell_burst
+status: experimental
+description: Ten or more distinct commands started by web processes on one host within five minutes, the pattern of trial-and-error web shells that Microsoft describes.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.execution
+- attack.t1505.003
+correlation:
+  type: value_count
+  rules:
+  - artex_web_shell_linux
+  - artex_web_shell_windows
+  group-by:
+  - Computer
+  timespan: 5m
+  condition:
+    gte: 10
+    field: CommandLine
+generate: true
+falsepositives:
+- Application deployments that run many scripted steps
+level: high

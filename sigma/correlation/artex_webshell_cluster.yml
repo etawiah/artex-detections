@@ -1,0 +1,27 @@
+title: Several Script Files Written by Web Processes in Minutes
+id: 5ad18759-d8ec-4066-89c1-a41b97d2cc35
+name: artex_webshell_cluster
+status: experimental
+description: Three or more distinct script files written by web processes on one host within five minutes. ARTEX writes several short-lived web shells with incrementing names until one works.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.persistence
+- attack.t1505.003
+correlation:
+  type: value_count
+  rules:
+  - artex_web_process_writes_script
+  group-by:
+  - Computer
+  timespan: 5m
+  condition:
+    gte: 3
+    field: TargetFilename
+generate: true
+falsepositives:
+- Plugin or theme installs
+level: high

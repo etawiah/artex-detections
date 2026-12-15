@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Network-visible ARTEX behavior: speed, volume, rotation, tool switching, east-west fan-out and exfil staging.
+# ARTEX rotates source IPs, so volume rules count by destination (the service being hit) as well as by source.
+# "threshold type both" alerts once per window after the count is reached. Tune counts to your normal traffic.
+# Set HOME_NET to protected networks. HTTP_SERVERS defaults to HOME_NET; narrow it to real servers for 4206026.
+
+# --- Recon and enumeration -------------------------------------------------------------------------------
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"COMMUNITY ARTEX-style offensive tool user agent"; flow:established,to_server; http.user_agent; pcre:"/(?:sqlmap|nikto|nuclei|gobuster|ffuf|feroxbuster|wfuzz|dirbuster|\(hydra\)|Nmap Scripting Engine|masscan|HeadlessChrome)/i"; threshold:type limit, track by_src, count 1, seconds 300; sid:4206025; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"COMMUNITY ARTEX-style source map harvesting"; flow:established,to_server; http.uri; content:".js.map"; nocase; pcre:"/\.js\.map(?:\?|$)/i"; threshold:type both, track by_src, count 5, seconds 60; sid:4206030; rev:1;)
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"COMMUNITY ARTEX-style 404 flood served by one web service"; flow:established,to_client; http.stat_code; content:"404"; threshold:type both, track by_src, count 300, seconds 60; sid:4206029; rev:1;)
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"COMMUNITY ARTEX-style 401 burst served by one web service (spray, any source)"; flow:established,to_client; http.stat_code; content:"401"; threshold:type both, track by_src, count 100, seconds 60; sid:4206031; rev:1;)
+alert http $EXTERNAL_NET any -> $HOME_NET any (msg:"COMMUNITY ARTEX-style request flood against one web service"; flow:established,to_server; http.method; content:"GET"; threshold:type both, track by_dst, count 600, seconds 10; sid:4206020; rev:2;)
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"COMMUNITY ARTEX-style fast SYN sweep from one source"; flow:stateless,to_server; flags:S,12; threshold:type both, track by_src, count 300, seconds 10; sid:4206021; rev:2;)
+
+# --- Credential attack on remote services (SSH, RDP, WinRM) ----------------------------------------------
+alert tcp $EXTERNAL_NET any -> $HOME_NET [22,3389,5985,5986] (msg:"COMMUNITY ARTEX-style rapid remote-service connections from one source"; flow:stateless,to_server; flags:S,12; threshold:type both, track by_src, count 20, seconds 60; sid:4206032; rev:1;)
+alert tcp $EXTERNAL_NET any -> $HOME_NET [22,3389,5985,5986] (msg:"COMMUNITY ARTEX-style rapid remote-service connections against one host (rotating sources)"; flow:stateless,to_server; flags:S,12; threshold:type both, track by_dst, count 200, seconds 60; sid:4206028; rev:1;)
+
+# --- Lateral movement with reused credentials ------------------------------------------------------------
+# Counts connections, not distinct hosts. Use tools/eve_correlate.py for distinct-host fan-out with a baseline.
+alert tcp $HOME_NET any -> $HOME_NET [22,3389,5985,5986] (msg:"COMMUNITY ARTEX-style east-west remote-service fan-out"; flow:stateless,to_server; flags:S,12; threshold:type both, track by_src, count 12, seconds 120; sid:4206027; rev:1;)
+
+# --- Exfiltration and tool delivery through webhook.site and curl ----------------------------------------
+alert dns $HOME_NET any -> any any (msg:"COMMUNITY DNS query for webhook.site from protected network"; flow:to_server; dns.query; pcre:"/(?:^|\.)webhook\.site\.?$/i"; threshold:type limit, track by_src, count 1, seconds 300; sid:4206022; rev:2;)
+alert tls $HOME_NET any -> any any (msg:"COMMUNITY TLS connection to webhook.site from protected network"; flow:established,to_server; tls.sni; pcre:"/(?:^|\.)webhook\.site$/i"; threshold:type limit, track by_src, count 1, seconds 300; sid:4206023; rev:1;)
+alert http $HOME_NET any -> any any (msg:"COMMUNITY HTTP request to webhook.site from protected network"; flow:established,to_server; http.host; pcre:"/(?:^|\.)webhook\.site(?::[0-9]+)?$/i"; threshold:type limit, track by_src, count 1, seconds 300; sid:4206024; rev:1;)
+alert http $HTTP_SERVERS any -> $EXTERNAL_NET any (msg:"COMMUNITY curl or wget from a server to the internet (possible ARTEX tool delivery)"; flow:established,to_server; http.user_agent; pcre:"/^(?:curl|Wget)\//i"; threshold:type limit, track by_src, count 1, seconds 300; sid:4206026; rev:1;)

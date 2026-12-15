@@ -1,0 +1,23 @@
+title: DNS Query for webhook.site From a Server
+id: 3b9cdac6-8959-45ed-a3bb-0be14fa4894e
+name: artex_webhook_site_dns
+status: experimental
+description: A DNS query for webhook.site. Scope this to server assets; workstation developers use the service legitimately.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.exfiltration
+- attack.t1567
+logsource:
+  category: dns_query
+detection:
+  selection:
+    QueryName|endswith: webhook.site
+  condition: selection
+falsepositives:
+- Developer workstations
+- CI runners
+level: low

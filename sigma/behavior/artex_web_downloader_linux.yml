@@ -1,0 +1,49 @@
+title: Web Server Process Launches Downloader or Netcat
+id: 7e90dde0-2ccd-4a65-bdf9-57550f113a04
+name: artex_web_downloader_linux
+status: experimental
+description: A web or application process starts curl, wget, nc, ncat, netcat or socat. ARTEX agents use curl and netcat to fetch remote access tools and open reverse shells.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.command-and-control
+- attack.t1105
+- attack.execution
+- attack.t1059.004
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  sel_parent_php:
+    ParentImage|contains: php-fpm
+  sel_parent_web:
+    ParentImage|endswith:
+    - /httpd
+    - /apache2
+    - /nginx
+    - /lighttpd
+    - /caddy
+  sel_parent_java:
+    ParentImage|endswith: /java
+    ParentCommandLine|contains:
+    - catalina
+    - tomcat
+    - jboss
+    - wildfly
+    - jetty
+    - weblogic
+  sel_child:
+    Image|endswith:
+    - /curl
+    - /wget
+    - /nc
+    - /ncat
+    - /netcat
+    - /socat
+  condition: 1 of sel_parent_* and sel_child
+falsepositives:
+- Applications that call curl for health checks or webhooks
+level: high

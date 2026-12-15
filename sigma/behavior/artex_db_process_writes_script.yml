@@ -1,0 +1,42 @@
+title: Database Server Process Writes a Script File
+id: 683798c5-300c-494c-8553-74a962fc2fbf
+name: artex_db_process_writes_script
+status: experimental
+description: A database server process creates a script file. Microsoft describes ARTEX changing database logging settings to point at a web directory and writing script files through the database.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.persistence
+- attack.t1505.003
+- attack.execution
+logsource:
+  category: file_event
+detection:
+  sel_proc:
+    Image|endswith:
+    - \sqlservr.exe
+    - \mysqld.exe
+    - \mariadbd.exe
+    - \postgres.exe
+    - /mysqld
+    - /mariadbd
+    - /postgres
+    - /mongod
+  sel_file:
+    TargetFilename|endswith:
+    - .php
+    - .phtml
+    - .jsp
+    - .jspx
+    - .aspx
+    - .ashx
+    - .asmx
+    - .asp
+    - .sh
+  condition: sel_proc and sel_file
+falsepositives:
+- Database maintenance jobs that write shell scripts (rare)
+level: high

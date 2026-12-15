@@ -1,0 +1,48 @@
+title: Web Server or Application Process Spawns Shell (Linux)
+id: 6ab7c052-815c-4761-b8a0-9bc5bc08be54
+name: artex_web_shell_linux
+status: experimental
+description: A web server, PHP-FPM or Java application server starts a shell. Microsoft documents ARTEX agents launching sh or bash from web processes, often through short-lived web shells.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.execution
+- attack.t1059.004
+- attack.persistence
+- attack.t1505.003
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  sel_parent_php:
+    ParentImage|contains: php-fpm
+  sel_parent_web:
+    ParentImage|endswith:
+    - /httpd
+    - /apache2
+    - /nginx
+    - /lighttpd
+    - /caddy
+  sel_parent_java:
+    ParentImage|endswith: /java
+    ParentCommandLine|contains:
+    - catalina
+    - tomcat
+    - jboss
+    - wildfly
+    - jetty
+    - weblogic
+  sel_child:
+    Image|endswith:
+    - /sh
+    - /bash
+    - /dash
+    - /zsh
+  condition: 1 of sel_parent_* and sel_child
+falsepositives:
+- Legitimate CGI or PHP code that shells out (image conversion, backups)
+- Application servers with admin consoles that run scripts
+level: medium

@@ -1,0 +1,26 @@
+title: Failed Windows Logon
+id: 2d5da471-9fc6-45a3-a618-970a10861039
+name: artex_failed_logon_windows
+status: experimental
+description: Windows failed logons (4625), used for spray and brute-force correlation.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.credential-access
+- attack.t1110
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+  filter_machine:
+    TargetUserName|endswith: $
+  condition: selection and not filter_machine
+falsepositives:
+- Mistyped passwords
+- Stale service credentials
+level: informational

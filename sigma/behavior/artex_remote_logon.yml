@@ -1,0 +1,36 @@
+title: Remote Network or RDP Logon by Non-Machine Account
+id: c88ad61f-cb4a-4877-a273-41cec7e41018
+name: artex_remote_logon
+status: experimental
+description: Successful network (type 3) or remote interactive (type 10) logon. ARTEX reuses captured credentials over WinRM and Remote Desktop.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.lateral-movement
+- attack.t1021
+- attack.t1078
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4624
+    LogonType:
+    - 3
+    - 10
+  filter_machine:
+    TargetUserName|endswith: $
+  filter_anon:
+    TargetUserName: ANONYMOUS LOGON
+  filter_local:
+    IpAddress:
+    - '-'
+    - ::1
+    - 127.0.0.1
+  condition: selection and not 1 of filter_*
+falsepositives:
+- Administrators, backup, monitoring and patch tooling
+level: informational

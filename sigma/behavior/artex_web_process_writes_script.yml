@@ -1,0 +1,42 @@
+title: Web Process Writes an Executable Script File
+id: 91a151fc-f54c-44c4-95df-5b9616070ed5
+name: artex_web_process_writes_script
+status: experimental
+description: A web server or PHP-FPM process creates a server-side script. Used on its own it is noisy; the cluster correlation counts several in a short window.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.persistence
+- attack.t1505.003
+logsource:
+  category: file_event
+detection:
+  sel_proc_php:
+    Image|contains: php-fpm
+  sel_proc_other:
+    Image|endswith:
+    - \w3wp.exe
+    - \php-cgi.exe
+    - \httpd.exe
+    - /httpd
+    - /apache2
+    - /nginx
+  sel_file:
+    TargetFilename|endswith:
+    - .php
+    - .phtml
+    - .jsp
+    - .jspx
+    - .aspx
+    - .ashx
+    - .asmx
+    - .asp
+    - .sh
+  condition: 1 of sel_proc_* and sel_file
+falsepositives:
+- CMS plugin and theme updates
+- Template or cache compilers that write .php files
+level: low

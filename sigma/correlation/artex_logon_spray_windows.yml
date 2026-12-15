@@ -1,0 +1,27 @@
+title: Password Spray Pattern in Windows Logons
+id: 348a61f0-9481-4fd4-b5dc-2739822060d6
+name: artex_logon_spray_windows
+status: experimental
+description: One source address fails logon for ten or more distinct accounts within five minutes.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.credential-access
+- attack.t1110.003
+correlation:
+  type: value_count
+  rules:
+  - artex_failed_logon_windows
+  group-by:
+  - IpAddress
+  timespan: 5m
+  condition:
+    gte: 10
+    field: TargetUserName
+generate: true
+falsepositives:
+- Misconfigured service accounts
+level: high

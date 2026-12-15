@@ -1,0 +1,29 @@
+title: Role Assigned by an Application Identity
+id: f80671ad-8098-4e87-b6a3-e2afcd0a0e2a
+name: artex_role_assignment_by_app
+status: experimental
+description: A directory role or app role is assigned and the actor is an application, not a user. Microsoft reports an application assigning itself Global Administrator.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.privilege-escalation
+- attack.t1098.003
+logsource:
+  product: azure
+  service: auditlogs
+detection:
+  sel_op:
+    properties.message:
+    - Add member to role
+    - Add app role assignment to service principal
+    - Add eligible member to role
+  sel_app:
+    InitiatedByApp|exists: true
+  condition: sel_op and sel_app
+falsepositives:
+- Identity governance automation
+- Provisioning applications
+level: medium

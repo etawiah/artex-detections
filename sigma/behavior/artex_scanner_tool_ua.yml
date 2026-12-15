@@ -1,0 +1,35 @@
+title: Offensive Tool User Agent
+id: bc81d301-416e-469a-b200-7df6663e2f14
+name: artex_scanner_tool_ua
+status: experimental
+description: 'User agents of tools Microsoft lists as installed or added to ARTEX workers: sqlmap, nuclei, nikto, gobuster, ffuf, hydra, nmap scripts, plus headless Chromium from Playwright.'
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-14'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.reconnaissance
+- attack.t1595
+logsource:
+  category: webserver
+detection:
+  selection:
+    c-useragent|contains:
+    - sqlmap
+    - nuclei
+    - nikto
+    - gobuster
+    - ffuf
+    - feroxbuster
+    - wfuzz
+    - dirbuster
+    - (hydra)
+    - Nmap Scripting Engine
+    - masscan
+    - HeadlessChrome
+  condition: selection
+falsepositives:
+- Authorized scanning
+- Synthetic monitoring using headless Chrome
+level: low
