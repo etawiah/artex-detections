@@ -9,8 +9,15 @@ from pathlib import Path
 import yaml
 from sigma.backends.splunk import SplunkBackend
 from sigma.collection import SigmaCollection
+from sigma.processing.pipeline import ProcessingPipeline
 
 ROOT = Path(__file__).resolve().parents[1]
+CANONICAL_WEB_FIELDS = ("cs-uri-stem", "sc-status", "c-useragent", "c-ip", "cs-host")
+EXPECTED_PIPELINE_FIELDS = {
+    "apache_access.yml": ("url_path", "status", "http_user_agent", "clientip", "vhost"),
+    "nginx_access.yml": ("uri", "status", "http_user_agent", "remote_addr", "host"),
+    "aws_alb.yml": ("request_url_path", "elb_status_code", "user_agent", "client_ip", "domain_name"),
+}
 
 
 def field_match(event, key, expected):
@@ -120,11 +127,11 @@ CASES = {
         [{"EventID": 4625, "TargetUserName": "svc-app"}],
         [{"EventID": 4625, "TargetUserName": "HOST1$"}, {"EventID": 4624, "TargetUserName": "svc-app"}]),
     "artex_remote_logon": (
-        [{"EventID": 4624, "LogonType": 3, "TargetUserName": "svc-app", "IpAddress": "10.0.0.5"},
-         {"EventID": 4624, "LogonType": 10, "TargetUserName": "alice", "IpAddress": "10.0.0.6"}],
-        [{"EventID": 4624, "LogonType": 2, "TargetUserName": "alice", "IpAddress": "10.0.0.6"},
-         {"EventID": 4624, "LogonType": 3, "TargetUserName": "HOST1$", "IpAddress": "10.0.0.5"},
-         {"EventID": 4624, "LogonType": 3, "TargetUserName": "ANONYMOUS LOGON", "IpAddress": "10.0.0.5"},
+        [{"EventID": 4624, "LogonType": 3, "TargetUserName": "svc-app", "IpAddress": "192.0.2.5"},
+         {"EventID": 4624, "LogonType": 10, "TargetUserName": "alice", "IpAddress": "192.0.2.6"}],
+        [{"EventID": 4624, "LogonType": 2, "TargetUserName": "alice", "IpAddress": "192.0.2.6"},
+         {"EventID": 4624, "LogonType": 3, "TargetUserName": "HOST1$", "IpAddress": "192.0.2.5"},
+         {"EventID": 4624, "LogonType": 3, "TargetUserName": "ANONYMOUS LOGON", "IpAddress": "192.0.2.5"},
          {"EventID": 4624, "LogonType": 3, "TargetUserName": "svc-app", "IpAddress": "-"}]),
     "artex_http_error_response": (
         [{"sc-status": 404}, {"sc-status": 403}], [{"sc-status": 200}]),
@@ -132,18 +139,32 @@ CASES = {
         [{"c-useragent": "Mozilla/5.0 (compatible; Nuclei - Open-source project)"},
          {"c-useragent": "sqlmap/1.8"}, {"c-useragent": "Mozilla/5.0 HeadlessChrome/120"}],
         [{"c-useragent": "Mozilla/5.0 Chrome/120 Safari/537.36"}]),
+    "artex_api_http_401": (
+        [{"sc-status": 401, "cs-uri-stem": "/api/v1/users"},
+         {"sc-status": 401, "cs-uri-stem": "/graphql"},
+         {"sc-status": 401, "cs-uri-stem": "/oauth/token"}],
+        [{"sc-status": 200, "cs-uri-stem": "/api/v1/users"},
+         {"sc-status": 403, "cs-uri-stem": "/api/v1/users"},
+         {"sc-status": 401, "cs-uri-stem": "/login.html"}]),
+    "artex_api_http_200": (
+        [{"sc-status": 200, "cs-uri-stem": "/v2/orders"},
+         {"sc-status": 200, "cs-uri-stem": "/auth/session"},
+         {"sc-status": 200, "cs-uri-stem": "/rest/items"}],
+        [{"sc-status": 401, "cs-uri-stem": "/v2/orders"},
+         {"sc-status": 200, "cs-uri-stem": "/assets/main.js"}]),
 }
 
 
 def main():
-    texts = [p.read_text() for p in sorted((ROOT / "sigma").rglob("*.yml"))]
-    collection = SigmaCollection.from_yaml("\n---\n".join(texts))
+    rule_paths = [p for p in sorted((ROOT / "sigma").rglob("*.yml")) if "pipelines" not in p.parts]
+    joined_yaml = "\n---\n".join(p.read_text() for p in rule_paths)
+    collection = SigmaCollection.from_yaml(joined_yaml)
     if collection.errors:
         raise SystemExit(f"Sigma parse errors: {collection.errors}")
     SplunkBackend().convert(collection)
 
     rules = {}
-    for path in (ROOT / "sigma").rglob("*.yml"):
+    for path in rule_paths:
         rule = yaml.safe_load(path.read_text())
         if rule.get("name"):
             rules[rule["name"]] = rule
@@ -160,11 +181,27 @@ def main():
             for ref in rule["correlation"]["rules"]:
                 if ref not in rules:
                     failures.append(f"{name}: unknown base rule {ref}")
+
+    pipeline_dir = ROOT / "sigma" / "pipelines"
+    pipeline_paths = sorted(pipeline_dir.glob("*.yml"))
+    if {p.name for p in pipeline_paths} != set(EXPECTED_PIPELINE_FIELDS):
+        failures.append(f"unexpected pipeline files: {[p.name for p in pipeline_paths]}")
+    for pipe_path in pipeline_paths:
+        pipeline = ProcessingPipeline.from_yaml(pipe_path.read_text())
+        converted = SplunkBackend(processing_pipeline=pipeline).convert(SigmaCollection.from_yaml(joined_yaml))
+        combined_queries = "\n".join(converted)
+        for unmapped in CANONICAL_WEB_FIELDS:
+            if unmapped in combined_queries:
+                failures.append(f"{pipe_path.name}: unmapped webserver field {unmapped} remained in query")
+        for mapped in EXPECTED_PIPELINE_FIELDS.get(pipe_path.name, ()):
+            if not re.search(rf"\b{re.escape(mapped)}\b", combined_queries):
+                failures.append(f"{pipe_path.name}: expected mapped field {mapped} missing from converted queries")
+
     if failures:
         raise SystemExit("\n".join(failures))
     print(f"Sigma behavior: {sum(len(p)+len(n) for p, n in CASES.values())} fixture events over "
           f"{len(CASES)} base rules, {sum('correlation' in r for r in rules.values())} correlations linked, "
-          "Splunk conversion OK.")
+          f"{len(pipeline_paths)} webserver pipelines verified, Splunk conversion OK.")
 
 
 if __name__ == "__main__":

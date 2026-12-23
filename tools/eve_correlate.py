@@ -29,10 +29,12 @@ MARKER_UA = re.compile(r"(?:^|[^a-z0-9])(?:artex(?:-[a-z0-9_-]+)?|norma/[0-9][0-
 MARKER_SIDS = {4206010, 4206011, 4206012, 4206013}
 WEBHOOK = re.compile(r"(?:^|\.)webhook\.site\.?(?::[0-9]+)?$", re.I)
 CURL_UA = re.compile(r"^(?:curl|wget)/", re.I)
+API_PREFIXES = ("/api/", "/v1/", "/v2/", "/v3/", "/graphql", "/rest/", "/oauth/", "/auth/")
 # Risk scores for the entity roll-up. An entity at 100 or more is worth a person's time.
 SCORES = {
     "marker": 20, "tool_agent": 10, "enum_burst": 30, "distributed_enum": 30, "error_flood": 30,
-    "multi_tool": 40, "remote_service_spray": 40, "fanout": 40, "webhook_egress": 40, "server_curl": 30,
+    "multi_tool": 40, "api_auth_probe_success": 50, "remote_service_spray": 40, "fanout": 40,
+    "webhook_egress": 40, "server_curl": 30,
 }
 CHAIN_SCORE = 100
 
@@ -95,9 +97,16 @@ def target_of(event):
     return http.get("hostname") or event.get("dest_ip")
 
 
+def api_stem(url):
+    stem = (url or "").split("?", 1)[0].split("#", 1)[0]
+    lowered = stem.lower()
+    return lowered if lowered.startswith(API_PREFIXES) else None
+
+
 def analyze(events, home, baseline_pairs=frozenset(), servers=None, thresholds=None):
     t = {"enum_paths": 50, "enum_window": 60, "dist_sources": 15, "dist_window": 300, "flood": 300, "flood_window": 60,
-         "tools": 3, "tool_window": 1800, "fanout_hosts": 4, "fanout_window": 1800, "spray_src": 20, "spray_dst": 200,
+         "tools": 3, "tool_window": 1800, "api_401_paths": 5, "api_401_window": 300,
+         "fanout_hosts": 4, "fanout_window": 1800, "spray_src": 20, "spray_dst": 200,
          "spray_sources": 10, "spray_window": 60, "chain_hours": 24}
     t.update(thresholds or {})
     findings = []
@@ -106,7 +115,7 @@ def analyze(events, home, baseline_pairs=frozenset(), servers=None, thresholds=N
         findings.append({"kind": kind, "time": ts, "end": end or ts, "entity": entity, "entity_type": entity_type,
                          "severity": severity, "detail": detail, "score": SCORES.get(kind, 0)})
 
-    errors, tool_hits, remote, fan_pairs = [], [], [], []
+    errors, tool_hits, api_auth_events, remote, fan_pairs = [], [], [], [], []
     markers = {}
     for event in events:
         kind, ts = event.get("event_type"), event["_ts"]
@@ -117,6 +126,10 @@ def analyze(events, home, baseline_pairs=frozenset(), servers=None, thresholds=N
             target = target_of(event)
             if status in ERROR_CODES:
                 errors.append((ts, src, target, url))
+            if src and target and status in (401, 200):
+                stem = api_stem(url)
+                if stem is not None:
+                    api_auth_events.append((ts, 0 if status == 401 else 1, src, target, stem))
             for name, pattern in TOOL_RE.items():
                 if pattern.search(agent):
                     tool_hits.append((ts, target, name, src))
@@ -175,6 +188,27 @@ def analyze(events, home, baseline_pairs=frozenset(), servers=None, thresholds=N
     # Several offensive tools against one site
     for target, first, last, tools in sliding(((ts, tgt, n) for ts, tgt, n, _ in tool_hits), t["tool_window"], t["tools"]):
         add("multi_tool", last, target, f"tools {sorted(tools)} in {int(last - first)}s (parallel chains or tool switching)", "high", first)
+    # Multi-path API 401 probing from one source followed by a 200 on the same target
+    api_queues = defaultdict(deque)
+    api_counts = defaultdict(Counter)
+    api_quiet = {}
+    api_win = t["api_401_window"]
+    for ts, order, src, target, stem in sorted(api_auth_events):
+        key = (src, target)
+        queue, seen = api_queues[key], api_counts[key]
+        while queue and queue[0][0] < ts - api_win:
+            _, old = queue.popleft()
+            seen[old] -= 1
+            if not seen[old]:
+                del seen[old]
+        if order == 0:
+            queue.append((ts, stem))
+            seen[stem] += 1
+        elif len(seen) >= t["api_401_paths"] and ts >= api_quiet.get(key, 0):
+            api_quiet[key] = ts + api_win
+            add("api_auth_probe_success", ts, target,
+                f"source {src} received 401 across {len(seen)} distinct API paths then 200 on {stem} in {int(ts - queue[0][0])}s",
+                "high", queue[0][0])
     # Remote-service connections from outside: one source, or many sources at one host
     for src, first, last, dsts in sliding(((ts, s, (d, i)) for i, (ts, s, d) in enumerate(remote)), t["spray_window"], t["spray_src"]):
         add("remote_service_spray", last, src, f"{len(dsts)} connections to remote-service ports in {int(last - first)}s", "high", first, "source")

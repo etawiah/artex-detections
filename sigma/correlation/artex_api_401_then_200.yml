@@ -1,0 +1,32 @@
+title: Multi-Path API HTTP 401 Probe Followed by HTTP 200 Success
+id: 8a1d4e36-7f2b-4c91-b865-4e9c3f620404
+name: artex_api_401_then_200
+status: experimental
+description: One client IP triggers HTTP 401 responses across at least five distinct API URI stems on a target host and then receives HTTP 200 on an API path within five minutes. Keys on agentic endpoint-and-auth probing mechanics rather than client User-Agent strings.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-23'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.initial-access
+- attack.credential-access
+- attack.t1595.003
+- attack.t1110
+- attack.t1078
+correlation:
+  type: temporal_ordered
+  rules:
+  - artex_api_401_multi_path_burst
+  - artex_api_http_200
+  group-by:
+  - c-ip
+  - cs-host
+  timespan: 5m
+generate: true
+falsepositives:
+- Single-page applications whose expired bearer token fails across several parallel API endpoints immediately before an OAuth or refresh-token exchange succeeds
+- Shared NAT, carrier-grade NAT, or unforwarded reverse-proxy egress combining unrelated users onto one c-ip (corroborate with TLS session/JA4, auth cookies, or trusted X-Forwarded-For)
+- Authorized API security testing
+level: high

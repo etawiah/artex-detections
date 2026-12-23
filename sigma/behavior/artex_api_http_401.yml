@@ -1,0 +1,36 @@
+title: HTTP 401 Unauthorized on API Path
+id: 6d483a71-5a8e-4e97-9b14-5c4d2e938101
+name: artex_api_http_401
+status: experimental
+description: Detects HTTP 401 responses on common API path prefixes, used as a building block for multi-path API authentication probing correlations.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-23'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.credential-access
+- attack.t1595.003
+- attack.t1110
+logsource:
+  category: webserver
+  definition: Map cs-uri-stem to the normalized request path without the query string.
+detection:
+  selection_status:
+    sc-status: 401
+  selection_api_path:
+    cs-uri-stem|startswith:
+    - /api/
+    - /v1/
+    - /v2/
+    - /v3/
+    - /graphql
+    - /rest/
+    - /oauth/
+    - /auth/
+  condition: selection_status and selection_api_path
+falsepositives:
+- Expired single-page application sessions before token refresh
+- Unauthenticated API health checks
+level: informational

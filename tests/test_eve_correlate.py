@@ -56,6 +56,24 @@ def main():
     # server curl egress
     events.append(http(T0 + 600, "192.0.2.65", "203.0.113.9", "/x", 200, "curl/8.5.0", "files.example.net"))
     events.append(http(T0 + 601, "192.0.2.66", "203.0.113.9", "/x", 200, "Mozilla/5.0", "files.example.net"))
+    # multi-path API 401 -> 200 probe-then-success: 5 distinct API stems + 200 within 180s fires
+    api_paths = ("/api/users?page=1", "/api/users?page=2", "/v1/tokens", "/v2/orders", "/graphql", "/auth/session")
+    for i, path in enumerate(api_paths):
+        events.append(http(T0 + 700 + i * 10, "198.51.100.120", "192.0.2.40", path, 401, host="api-pos.example"))
+    events.append(http(T0 + 880, "198.51.100.120", "192.0.2.40", "/v1/tokens", 200, host="api-pos.example"))
+    # negative 1: only 2 distinct API 401 stems (with query variants) + 200 stays quiet
+    for i, path in enumerate(("/api/users?a=1", "/api/users?a=2", "/v1/tokens?x=1", "/v1/tokens?x=2", "/v1/tokens?x=3")):
+        events.append(http(T0 + 700 + i * 10, "198.51.100.121", "192.0.2.41", path, 401, host="api-neg-few.example"))
+    events.append(http(T0 + 800, "198.51.100.121", "192.0.2.41", "/v1/tokens", 200, host="api-neg-few.example"))
+    # negative 2: 5 non-API 404s (and 5 non-API 401s) + 200 stays quiet
+    for i in range(5):
+        events.append(http(T0 + 700 + i * 5, "198.51.100.122", "192.0.2.42", f"/page-{i}", 404, host="api-neg-nonapi.example"))
+        events.append(http(T0 + 730 + i * 5, "198.51.100.122", "192.0.2.42", f"/admin-{i}", 401, host="api-neg-nonapi.example"))
+    events.append(http(T0 + 790, "198.51.100.122", "192.0.2.42", "/api/status", 200, host="api-neg-nonapi.example"))
+    # negative 3: 5 distinct API 401 stems but 200 arrives outside 300s window (400s later) stays quiet
+    for i, path in enumerate(("/api/a", "/v1/b", "/v2/c", "/v3/d", "/rest/e")):
+        events.append(http(T0 + 700 + i * 5, "198.51.100.123", "192.0.2.43", path, 401, host="api-neg-expired.example"))
+    events.append(http(T0 + 1150, "198.51.100.123", "192.0.2.43", "/api/a", 200, host="api-neg-expired.example"))
 
     baseline = frozenset({("192.0.2.201", f"192.0.2.{20 + i}") for i in range(5)})
     found, totals = kinds(events, baseline_pairs=baseline)
@@ -63,12 +81,17 @@ def main():
     must = {("enum_burst", "198.51.100.1"), ("distributed_enum", "rot.example"), ("multi_tool", "tools.example"),
             ("fanout", "192.0.2.200"), ("webhook_egress", "192.0.2.60"), ("webhook_egress", "192.0.2.62"),
             ("webhook_egress", "192.0.2.30"), ("probe_to_pivot", "192.0.2.30"), ("server_curl", "192.0.2.65"),
-            ("marker", "192.0.2.30")}
+            ("marker", "192.0.2.30"), ("api_auth_probe_success", "api-pos.example")}
     must_not = {("enum_burst", "198.51.100.2"), ("fanout", "192.0.2.201"), ("webhook_egress", "192.0.2.61"),
-                ("probe_to_pivot", "192.0.2.31"), ("server_curl", "192.0.2.66")}
+                ("probe_to_pivot", "192.0.2.31"), ("server_curl", "192.0.2.66"),
+                ("api_auth_probe_success", "api-neg-few.example"),
+                ("api_auth_probe_success", "api-neg-nonapi.example"),
+                ("api_auth_probe_success", "api-neg-expired.example")}
     problems = [f"missing {m}" for m in sorted(must - found)] + [f"unexpected {m}" for m in sorted(must_not & found)]
     if totals["192.0.2.30"] < ec.CHAIN_SCORE:
         problems.append("probed pivot host should reach the review score")
+    if totals["api-pos.example"] != 50:
+        problems.append(f"expected api-pos.example score 50, got {totals['api-pos.example']}")
     if problems:
         raise SystemExit("\n".join(problems))
     # without a baseline the second source also fans out

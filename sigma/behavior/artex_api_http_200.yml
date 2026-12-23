@@ -1,0 +1,34 @@
+title: HTTP 200 OK on API Path
+id: 9b2e5f14-8c4a-4d19-a6f2-7e3b1c840202
+name: artex_api_http_200
+status: experimental
+description: Detects HTTP 200 responses on common API path prefixes, used to correlate successful API access following multi-path 401 probing.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-23'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.initial-access
+- attack.credential-access
+- attack.t1078
+logsource:
+  category: webserver
+  definition: Map cs-uri-stem to the normalized request path without the query string.
+detection:
+  selection_status:
+    sc-status: 200
+  selection_api_path:
+    cs-uri-stem|startswith:
+    - /api/
+    - /v1/
+    - /v2/
+    - /v3/
+    - /graphql
+    - /rest/
+    - /oauth/
+    - /auth/
+  condition: selection_status and selection_api_path
+falsepositives:
+- Normal authenticated or public API traffic
+level: informational

@@ -1,0 +1,30 @@
+title: Multi-Path API HTTP 401 Burst From Single Source
+id: 3f7c9d25-1b6e-4a83-9c54-2d8a6e710303
+name: artex_api_401_multi_path_burst
+status: experimental
+description: One client IP receives HTTP 401 across five or more distinct API URI stems on the same host within five minutes.
+license: MIT
+author: Eugene Tawiah
+date: '2026-12-23'
+references:
+- https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+tags:
+- attack.discovery
+- attack.credential-access
+- attack.t1595.003
+- attack.t1110
+correlation:
+  type: value_count
+  rules:
+  - artex_api_http_401
+  group-by:
+  - c-ip
+  - cs-host
+  timespan: 5m
+  condition:
+    gte: 5
+    field: cs-uri-stem
+falsepositives:
+- Single-page applications firing parallel API calls with an expired token before refreshing
+- Shared NAT or corporate egress proxy combining multiple unauthenticated clients under one c-ip
+level: medium
