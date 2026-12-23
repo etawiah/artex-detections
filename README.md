@@ -1,6 +1,6 @@
 # ARTEX detection pack
 
-Community-maintained, alert-only detections for ARTEX-associated probing, historical campaign DNS indicators, and the post-entry behaviors Microsoft documents. The pack includes five marker signatures and two baseline Sigma rules for HTTP access logs, thirteen Suricata behavior signatures, a SIEM-less Suricata EVE correlator, 18 Sigma behavior rules with 15 correlations, three pySigma webserver field-mapping pipelines (Apache, Nginx, AWS ALB), and reproducible offline tests.
+Alert-only detections for ARTEX-associated probing, historical campaign DNS indicators, and the post-entry behaviors Microsoft documents. The pack includes five marker signatures and two baseline Sigma rules for HTTP access logs, thirteen Suricata behavior signatures, a SIEM-less Suricata EVE correlator, 18 Sigma behavior rules with 15 correlations, three pySigma webserver field-mapping pipelines (Apache, Nginx, AWS ALB), and reproducible offline tests.
 
 See [CHANGELOG.md](CHANGELOG.md) for version history and [docs/community-feedback.md](docs/community-feedback.md) for the verbatim community feedback incorporated in `v1.2.0`.
 
